@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>採用ファネル計算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:light;
+    --bg:#ffffff; --card:#ffffff; --ink:#101a13; --sub:#3d4f43; --line:#cfdcd1;
+    --green:#0f4d2a; --green2:#14663a; --green3:#1e7a47; --lime:#d9ef7a;
+    --pill:#eef5ee; --input:#ffffff; --shadow:0 2px 14px rgba(16,60,35,.07);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink); font-size:16px; line-height:1.6;
+    font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .num{font-family:"Archivo","Zen Kaku Gothic New",sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.01em}
+  .wrap{max-width:1120px; margin:0 auto; padding:32px 20px 64px}
+
+  header{margin:6px 0 28px}
+  .kicker{font-size:13px; font-weight:700; letter-spacing:.14em; color:var(--green2)}
+  h1{font-size:clamp(30px,5.4vw,48px); line-height:1.25; font-weight:900; margin:10px 0 12px}
+  h1 .hl{color:var(--green); box-shadow:inset 0 -0.42em 0 color-mix(in srgb,var(--lime) 70%,transparent)}
+  .lead{color:var(--sub); font-size:16px; line-height:1.85; margin:0; max-width:680px}
+
+  .layout{display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:22px; align-items:start}
+  .layout>*{min-width:0}
+  @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--card); border:1.5px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:24px; min-width:0; max-width:100%}
+  @media (max-width:560px){.card{padding:20px 16px}.wrap{padding:24px 14px 56px}}
+  .controls{position:sticky; top:16px}
+  @media (max-width:860px){.controls{position:static}}
+
+  .seg{display:grid; grid-template-columns:1fr 1fr; background:var(--pill); border-radius:12px; padding:4px; gap:4px; margin-bottom:20px}
+  .seg button{
+    border:0; background:transparent; color:var(--sub); font:inherit; font-weight:700; font-size:15px;
+    min-height:48px; min-width:0; border-radius:9px; cursor:pointer; padding:8px 4px;
+  }
+  .seg button[aria-pressed="true"]{background:var(--green); color:#fff}
+
+  .field{margin-bottom:24px}
+  .field:last-child{margin-bottom:4px}
+  .field label,.field .lab{display:flex; justify-content:space-between; align-items:baseline; font-weight:700; font-size:15px; margin-bottom:10px}
+  .field .hint{font-size:13px; color:var(--sub); font-weight:500; margin-top:8px; line-height:1.7}
+  .bigval{font-size:24px; font-weight:800; color:var(--green)}
+  .bigval small{font-size:13px; font-weight:700; margin-left:2px}
+
+  input[type=range]{width:100%; height:36px; accent-color:var(--green2); cursor:pointer; margin:0}
+  .row{display:flex; gap:8px; align-items:stretch}
+  .row input[type=number]{
+    flex:1; min-width:0; min-height:52px; font:inherit; font-size:19px; font-weight:700;
+    background:var(--input); color:var(--ink); border:1.5px solid var(--line); border-radius:12px; padding:8px 12px;
+  }
+  .unit{align-self:center; font-weight:700; color:var(--sub); font-size:15px}
+
+  .stepper{display:flex; align-items:center; gap:8px}
+  .stepper button{
+    width:52px; height:52px; flex:0 0 52px; border-radius:12px; border:1.5px solid var(--line);
+    background:#fff; color:var(--ink); font-size:24px; font-weight:700; cursor:pointer; line-height:1;
+  }
+  .stepper button:active{transform:scale(.96)}
+  .stepper .val{flex:1; min-width:0; text-align:center; font-size:24px; font-weight:800}
+  .stepper .val small{font-size:13px; color:var(--sub); font-weight:700; margin-left:3px}
+  .derived{font-size:14px; color:var(--sub); margin-top:10px; text-align:center}
+  .derived b{color:var(--ink)}
+
+  .presets{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
+  .presets button{
+    min-height:44px; padding:9px 15px; border-radius:999px; border:1.5px solid var(--line);
+    background:#fff; color:var(--ink); font:inherit; font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .presets button:active{transform:scale(.97)}
+
+  /* funnel */
+  .funnel-head{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:6px 14px; margin-bottom:8px}
+  .funnel-head h2{font-size:20px; font-weight:900; margin:0}
+  .lock{font-size:13px; font-weight:700; color:var(--green); background:var(--pill); border:1px solid var(--line); border-radius:999px; padding:6px 12px}
+  .funnel{padding:12px 0 4px}
+  .stage{margin:0 auto; text-align:center; color:#fff; padding:15px 10px 17px;
+    clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,14px 100%);
+    transition:width .45s ease}
+  .stage .s-name{font-size:14px; font-weight:700; letter-spacing:.06em}
+  .stage .s-val{font-size:clamp(26px,4.6vw,36px); font-weight:800; line-height:1.2}
+  .stage .s-val small{font-size:15px; font-weight:700; margin-left:2px}
+  .stage .s-exact{font-size:12.5px; font-weight:700; opacity:.95}
+  .rate{display:flex; align-items:center; gap:10px; justify-content:center; padding:7px 0; color:var(--sub); font-size:13.5px; font-weight:700}
+  .rate::before,.rate::after{content:""; height:1.5px; background:var(--line); flex:0 0 44px}
+  .rate b{color:var(--green); font-size:16px}
+  .s0{background:#c9e6d2; color:#0c3520}
+  .s1{background:#93c9a6; color:#0a2f1c}
+  .s2{background:#4d9c6a; color:#fff}
+  .s3{background:#2e7f50; color:#fff}
+  .s4{background:#1f6a41; color:#fff}
+  .s5{background:#155635; color:#fff}
+  .s6{background:#0c4227; color:#fff; clip-path:polygon(0 0,100% 0,50% 100%); padding-bottom:30px}
+
+  .verdict{margin-top:20px; background:var(--pill); border:1.5px solid var(--line); border-radius:14px; padding:18px 20px; line-height:1.85; font-size:16px}
+  .verdict b{color:var(--green)}
+  .verdict .v-big{font-size:20px; font-weight:900}
+
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:20px}
+  @media (max-width:560px){.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}}
+  .stat{background:#fff; border:1.5px solid var(--line); border-radius:16px; padding:18px; box-shadow:var(--shadow)}
+  .stat .t{font-size:13px; font-weight:700; color:var(--sub); letter-spacing:.03em; line-height:1.55}
+  .stat .v{font-size:clamp(26px,5vw,36px); font-weight:800; color:var(--green); line-height:1.25; margin-top:6px}
+  .stat .v small{font-size:14px; font-weight:700}
+  .stat .d{font-size:13px; color:var(--sub); line-height:1.65; margin-top:4px}
+
+  .chart-card{margin-top:20px}
+  .chart-card h2{font-size:19px; font-weight:900; margin:0 0 6px}
+  .chart-card p{font-size:14px; color:var(--sub); line-height:1.75; margin:0 0 18px}
+  .bar-row{display:grid; grid-template-columns:86px 1fr 112px; align-items:center; gap:10px; margin-bottom:12px; font-size:14px}
+  .bar-row .bl{font-weight:700; text-align:right}
+  .bar-track{background:var(--pill); border:1px solid var(--line); border-radius:8px; height:34px; overflow:hidden}
+  .bar-fill{height:100%; background:var(--green3); border-radius:8px; transition:width .45s ease; min-width:4px}
+  .bar-row.now .bar-fill{background:#a8c92e}
+  .bar-row .bv{font-weight:800; color:var(--green); font-size:16px}
+  .bar-row .bv small{font-size:12px; color:var(--sub); font-weight:700}
+  @media (max-width:480px){.bar-row{grid-template-columns:70px 1fr 96px; gap:8px}}
+
+  .actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:22px}
+  .btn{
+    min-height:54px; padding:13px 24px; border-radius:13px; border:0; cursor:pointer;
+    font:inherit; font-size:16px; font-weight:900; background:var(--green); color:#fff;
+  }
+  .btn:active{transform:scale(.98)}
+  .copied{font-size:14px; font-weight:700; color:var(--green2); align-self:center; opacity:0; transition:opacity .25s}
+  .copied.on{opacity:1}
+
+  footer{margin-top:34px; font-size:13px; color:var(--sub); line-height:1.9}
+  footer a{color:var(--green2); font-weight:700; padding:6px 0; display:inline-block}
+  .hidden{display:none !important}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+  @media print{.controls,.actions,.presets{display:none}.layout{grid-template-columns:1fr}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">北アルプスメディア｜採用SNS 数値設計</div>
+    <h1>入社<span class="hl" id="hHires">3名</span>に、<br>再生数は何回必要か。</h1>
+    <p class="lead">再生数から入社までをファネルで逆算します。転換率（％）は固定。動画本数・期間・媒体数を変えると、1本あたりに必要な再生数がその場で変わります。</p>
+  </header>
+
+  <div class="layout">
+    <section class="card controls" aria-label="条件設定">
+      <div class="seg" role="group" aria-label="計算モード">
+        <button type="button" id="modeForward" aria-pressed="true">再生数から計算</button>
+        <button type="button" id="modeReverse" aria-pressed="false">目標から逆算</button>
+      </div>
+
+      <div class="field" id="fieldViews">
+        <label for="viewsRange">総再生数 <span class="bigval num" id="viewsLabel">160,000<small>回</small></span></label>
+        <input type="range" id="viewsRange" min="10000" max="500000" step="5000" value="160000" aria-label="総再生数スライダー">
+        <div class="row">
+          <input type="number" id="viewsInput" min="1000" step="1000" value="160000" inputmode="numeric" aria-label="総再生数">
+          <span class="unit">回</span>
+        </div>
+      </div>
+
+      <div class="field hidden" id="fieldTarget">
+        <span class="lab">目標入社数 <span class="bigval num" id="targetLabel">3<small>名</small></span></span>
+        <input type="range" id="targetRange" min="1" max="10" step="1" value="3" aria-label="目標入社数スライダー">
+        <p class="hint">入社数から、必要な総再生数を逆算します。</p>
+      </div>
+
+      <div class="field">
+        <span class="lab">月あたり動画本数</span>
+        <div class="stepper">
+          <button type="button" data-step="monthly:-1" aria-label="月あたり本数を減らす">−</button>
+          <div class="val num" id="monthlyVal">4<small>本 / 月</small></div>
+          <button type="button" data-step="monthly:1" aria-label="月あたり本数を増やす">＋</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="lab">期間</span>
+        <div class="stepper">
+          <button type="button" data-step="months:-1" aria-label="期間を短くする">−</button>
+          <div class="val num" id="monthsVal">6<small>ヶ月</small></div>
+          <button type="button" data-step="months:1" aria-label="期間を長くする">＋</button>
+        </div>
+        <div class="derived" id="totalVideosNote">合計 <b class="num">24本</b> 投稿</div>
+      </div>
+
+      <div class="field">
+        <span class="lab">投稿媒体数</span>
+        <div class="stepper">
+          <button type="button" data-step="platforms:-1" aria-label="媒体数を減らす">−</button>
+          <div class="val num" id="platformsVal">3<small>媒体</small></div>
+          <button type="button" data-step="platforms:1" aria-label="媒体数を増やす">＋</button>
+        </div>
+        <div class="derived" id="platformsNote">Instagram / TikTok / YouTubeショート</div>
+      </div>
+
+      <div class="field">
+        <span class="lab">プリセット</span>
+        <div class="presets">
+          <button type="button" data-preset="example">元の例（16万回）</button>
+          <button type="button" data-preset="reverse3">6ヶ月で3名入社</button>
+          <button type="button" data-preset="monthly8">月8本ペース</button>
+          <button type="button" data-preset="year">12ヶ月運用</button>
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <section class="card" aria-label="採用ファネル">
+        <div class="funnel-head">
+          <h2>採用ファネル</h2>
+          <span class="lock">転換率は固定</span>
+        </div>
+        <div class="funnel" id="funnel"></div>
+        <div class="verdict" id="verdict"></div>
+      </section>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="t">1本あたり必要再生数<br>（全媒体合計）</div>
+          <div class="v num" id="statPerVideo">—</div>
+          <div class="d" id="statPerVideoNote"></div>
+        </div>
+        <div class="stat">
+          <div class="t">1媒体・1本あたり<br>必要再生数</div>
+          <div class="v num" id="statPerPlatform">—</div>
+          <div class="d" id="statPerPlatformNote"></div>
+        </div>
+        <div class="stat">
+          <div class="t">月あたり必要再生数</div>
+          <div class="v num" id="statMonthly">—</div>
+          <div class="d" id="statMonthlyNote"></div>
+        </div>
+      </div>
+
+      <section class="card chart-card" aria-label="本数別の比較">
+        <h2>本数を増やすと、1本のハードルは下がる</h2>
+        <p id="chartNote">同じ総再生数を目指す場合、月あたり本数ごとの「1媒体・1本あたり必要再生数」です。</p>
+        <div id="chart"></div>
+      </section>
+
+      <div class="actions">
+        <button type="button" class="btn" id="copyBtn">商談用に結果をコピー</button>
+        <span class="copied" id="copiedMsg">コピーしました</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    転換率は参考にした採用ファネルの数値を固定しています（プロフィール訪問率1%／サイト訪問率5%／応募率15%／内定率70%／内定承諾率50%／入社率90%）。
+    人数は期待値のため、表示は切り捨てた名数と「約」の期待値を併記しています。実際の成果は業種・エリア・求人内容で変わります。<br>
+    参考元：<a href="https://www.instagram.com/reel/DfrhdsJItB5/" target="_blank" rel="noopener">Instagramリール（成果から逆算する採用ファネル）</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var RATES = [
+    {label:"プロフィール訪問率", rate:0.01, pct:"1%"},
+    {label:"サイト訪問率",       rate:0.05, pct:"5%"},
+    {label:"応募率",             rate:0.15, pct:"15%"},
+    {label:"内定率",             rate:0.70, pct:"70%"},
+    {label:"内定承諾率",         rate:0.50, pct:"50%"},
+    {label:"入社率",             rate:0.90, pct:"90%"}
+  ];
+  var STAGES = [
+    {name:"再生数",           unit:"回", width:100},
+    {name:"プロフィール訪問", unit:"人", width:90},
+    {name:"採用サイト訪問",   unit:"人", width:79},
+    {name:"応募",             unit:"名", width:68},
+    {name:"内定",             unit:"名", width:58},
+    {name:"内定承諾",         unit:"名", width:49},
+    {name:"入社",             unit:"名", width:42}
+  ];
+  var PLATFORM_NAMES = ["Instagram","Instagram / TikTok","Instagram / TikTok / YouTubeショート"];
+  var PRODUCT = RATES.reduce(function(a,r){return a*r.rate;},1); // views -> hires
+
+  var state = { mode:"forward", views:160000, target:3, monthly:4, months:6, platforms:3 };
+  var LIMITS = { monthly:[1,16], months:[1,24], platforms:[1,3] };
+
+  function $(id){return document.getElementById(id);}
+  function fmt(n){return Math.round(n).toLocaleString("ja-JP");}
+  function fmt1(n){return (Math.round(n*10)/10).toLocaleString("ja-JP",{minimumFractionDigits:1,maximumFractionDigits:1});}
+
+  function totalViews(){
+    if(state.mode==="reverse") return state.target / PRODUCT;
+    return state.views;
+  }
+
+  function render(){
+    var views = totalViews();
+    var videos = state.monthly * state.months;
+    var perVideo = views / videos;
+    var perPlatform = perVideo / state.platforms;
+    var perMonth = views / state.months;
+
+    // funnel values (exact expected values)
+    var vals = [views];
+    RATES.forEach(function(r){ vals.push(vals[vals.length-1]*r.rate); });
+    var hires = vals[vals.length-1];
+
+    $("hHires").textContent = Math.floor(hires) + "名";
+
+    var html = "";
+    STAGES.forEach(function(s,i){
+      var v = vals[i];
+      var main, exact = "";
+      if(i===0){ main = fmt(v); }
+      else if(i<=2){ main = fmt(Math.floor(v)); if(Math.abs(v-Math.floor(v))>0.05) exact = "約"+fmt1(v)+s.unit; }
+      else { main = fmt(Math.floor(v)); exact = "期待値 約"+fmt1(v)+s.unit; }
+      html += '<div class="stage s'+i+'" style="width:'+s.width+'%">'
+        + '<div class="s-name">'+s.name+'</div>'
+        + '<div class="s-val num">'+main+'<small>'+s.unit+'</small></div>'
+        + (exact ? '<div class="s-exact">'+exact+'</div>' : '')
+        + '</div>';
+      if(i < RATES.length){
+        html += '<div class="rate">'+RATES[i].label+' <b class="num">× '+RATES[i].pct+'</b></div>';
+      }
+    });
+    $("funnel").innerHTML = html;
+
+    // verdict
+    var judge;
+    if(perPlatform <= 2000) judge = "1本2,000回以内。現実的に狙えるラインです。";
+    else if(perPlatform <= 5000) judge = "少し伸びる動画が必要なラインです。本数を増やすと下がります。";
+    else judge = "バズ寄りの再生数が必要です。本数・期間を増やすか、目標を見直しましょう。";
+    $("verdict").innerHTML =
+      '<span class="v-big">'+state.months+'ヶ月・月'+state.monthly+'本（合計'+videos+'本）で、入社 約'+fmt1(hires)+'名。</span><br>'
+      + '必要な総再生数は <b class="num">'+fmt(views)+'回</b>。'
+      + '1媒体・1本あたり <b class="num">'+fmt(perPlatform)+'回</b> で届きます。' + judge;
+
+    // stats
+    $("statPerVideo").innerHTML = fmt(perVideo)+"<small>回</small>";
+    $("statPerVideoNote").textContent = "合計"+videos+"本で割った数値";
+    $("statPerPlatform").innerHTML = fmt(perPlatform)+"<small>回</small>";
+    $("statPerPlatformNote").textContent = state.platforms+"媒体に分けた場合";
+    $("statMonthly").innerHTML = fmt(perMonth)+"<small>回</small>";
+    $("statMonthlyNote").textContent = "月"+state.monthly+"本ペースで割った数値";
+
+    // chart: monthly pace comparison
+    var paces = [2,4,8,12];
+    var rows = paces.map(function(p){
+      return {pace:p, val: views/(p*state.months)/state.platforms};
+    });
+    var max = Math.max.apply(null, rows.map(function(r){return r.val;}));
+    $("chart").innerHTML = rows.map(function(r){
+      var now = r.pace===state.monthly;
+      return '<div class="bar-row'+(now?" now":"")+'">'
+        + '<div class="bl">月'+r.pace+'本'+(now?" ●":"")+'</div>'
+        + '<div class="bar-track"><div class="bar-fill" style="width:'+Math.max(3,r.val/max*100)+'%"></div></div>'
+        + '<div class="bv num">'+fmt(r.val)+'<small> 回/本</small></div></div>';
+    }).join("");
+    $("chartNote").textContent = "総再生数 "+fmt(views)+"回・"+state.months+"ヶ月・"+state.platforms+"媒体の場合、月あたり本数ごとの「1媒体・1本あたり必要再生数」です。●は現在の設定。";
+
+    // controls reflect
+    $("viewsLabel").innerHTML = fmt(state.views)+"<small>回</small>";
+    $("targetLabel").innerHTML = state.target+"<small>名</small>";
+    $("monthlyVal").innerHTML = state.monthly+"<small>本 / 月</small>";
+    $("monthsVal").innerHTML = state.months+"<small>ヶ月</small>";
+    $("platformsVal").innerHTML = state.platforms+"<small>媒体</small>";
+    $("platformsNote").textContent = PLATFORM_NAMES[state.platforms-1];
+    $("totalVideosNote").innerHTML = "合計 <b class='num'>"+videos+"本</b> 投稿";
+    $("modeForward").setAttribute("aria-pressed", state.mode==="forward" ? "true":"false");
+    $("modeReverse").setAttribute("aria-pressed", state.mode==="reverse" ? "true":"false");
+    $("fieldViews").classList.toggle("hidden", state.mode!=="forward");
+    $("fieldTarget").classList.toggle("hidden", state.mode!=="reverse");
+
+    return {views:views, videos:videos, perVideo:perVideo, perPlatform:perPlatform, perMonth:perMonth, vals:vals, hires:hires};
+  }
+
+  var last = render();
+
+  $("modeForward").addEventListener("click", function(){ state.mode="forward"; last=render(); });
+  $("modeReverse").addEventListener("click", function(){ state.mode="reverse"; last=render(); });
+
+  $("viewsRange").addEventListener("input", function(e){
+    state.views = Number(e.target.value);
+    $("viewsInput").value = state.views;
+    last = render();
+  });
+  $("viewsInput").addEventListener("input", function(e){
+    var v = Number(e.target.value);
+    if(!v || v<0) return;
+    state.views = v;
+    $("viewsRange").value = Math.min(500000, Math.max(10000, v));
+    last = render();
+  });
+  $("targetRange").addEventListener("input", function(e){
+    state.target = Number(e.target.value);
+    last = render();
+  });
+
+  document.querySelectorAll("[data-step]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var parts = btn.getAttribute("data-step").split(":");
+      var key = parts[0], delta = Number(parts[1]);
+      var lim = LIMITS[key];
+      state[key] = Math.min(lim[1], Math.max(lim[0], state[key]+delta));
+      last = render();
+    });
+  });
+
+  document.querySelectorAll("[data-preset]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var p = btn.getAttribute("data-preset");
+      if(p==="example"){ state={mode:"forward",views:160000,target:3,monthly:4,months:6,platforms:3}; }
+      if(p==="reverse3"){ state.mode="reverse"; state.target=3; state.monthly=4; state.months=6; state.platforms=3; }
+      if(p==="monthly8"){ state.monthly=8; }
+      if(p==="year"){ state.months=12; }
+      $("viewsRange").value = state.views;
+      $("viewsInput").value = state.views;
+      $("targetRange").value = state.target;
+      last = render();
+    });
+  });
+
+  $("copyBtn").addEventListener("click", function(){
+    var v = last.vals;
+    var text =
+      "【採用ファネル試算】\n"
+      + "期間："+state.months+"ヶ月／月"+state.monthly+"本（合計"+last.videos+"本）／"+state.platforms+"媒体\n"
+      + "総再生数 "+fmt(last.views)+"回\n"
+      + "→ プロフィール訪問 "+fmt(Math.floor(v[1]))+"人（1%）\n"
+      + "→ 採用サイト訪問 "+fmt(Math.floor(v[2]))+"人（5%）\n"
+      + "→ 応募 "+fmt(Math.floor(v[3]))+"名（15%）\n"
+      + "→ 内定 "+fmt(Math.floor(v[4]))+"名（70%）\n"
+      + "→ 内定承諾 "+fmt(Math.floor(v[5]))+"名（50%）\n"
+      + "→ 入社 約"+fmt1(last.hires)+"名（90%）\n"
+      + "1本あたり必要再生数：全媒体合計 "+fmt(last.perVideo)+"回／1媒体あたり "+fmt(last.perPlatform)+"回";
+    function done(){
+      var m = $("copiedMsg"); m.classList.add("on");
+      setTimeout(function(){ m.classList.remove("on"); }, 2200);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); }catch(e){}
+      document.body.removeChild(ta); done();
+    }
+  });
+})();
+</script>
+</body>
+</html>
