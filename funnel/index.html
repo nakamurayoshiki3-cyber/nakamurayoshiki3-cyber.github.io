@@ -160,11 +160,12 @@
 
       <div class="field" id="fieldViews">
         <label for="viewsRange">総再生数 <span class="bigval num" id="viewsLabel">160,000<small>回</small></span></label>
-        <input type="range" id="viewsRange" min="10000" max="500000" step="5000" value="160000" aria-label="総再生数スライダー">
+        <input type="range" id="viewsRange" min="10000" max="1500000" step="5000" value="160000" aria-label="総再生数スライダー">
         <div class="row">
-          <input type="number" id="viewsInput" min="1000" step="1000" value="160000" inputmode="numeric" aria-label="総再生数">
+          <input type="number" id="viewsInput" min="1000" max="1500000" step="1000" value="160000" inputmode="numeric" aria-label="総再生数">
           <span class="unit">回</span>
         </div>
+        <p class="hint">最大 <b class="num">1,500,000回</b> まで設定できます。</p>
       </div>
 
       <div class="field hidden" id="fieldTarget">
@@ -391,8 +392,9 @@
   $("viewsInput").addEventListener("input", function(e){
     var v = Number(e.target.value);
     if(!v || v<0) return;
+    if(v > 1500000){ v = 1500000; e.target.value = v; }
     state.views = v;
-    $("viewsRange").value = Math.min(500000, Math.max(10000, v));
+    $("viewsRange").value = Math.min(1500000, Math.max(10000, v));
     last = render();
   });
   $("targetRange").addEventListener("input", function(e){
